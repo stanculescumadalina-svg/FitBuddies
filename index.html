@@ -22,13 +22,13 @@ const FB="https://fit-buddies-c2d65-default-rtdb.europe-west1.firebasedatabase.a
 const TG="8864998845:AAHxHXLpm0VRXaM6gCNLoN21LGe8zmPAcIc";
 const U=[
 {id:"madalina",name:"Madalina",emoji:"❤️",ring:"#E11D2E",color:"#C084FC",light:"#F3E8FF",dark:"#3B1F5E",chat:"1544444861"},
-{id:"gabriela",name:"Gabriela",emoji:"🤍",color:"#FB923C",light:"#FFF7ED",dark:"#3D1F0A",chat:"5484205376"},
-{id:"ana",name:"Ana",emoji:"🩷",color:"#EC4899",light:"#FCE7F3",dark:"#4A1530"},
-{id:"cristina",name:"Cristina",emoji:"💜",color:"#8B5CF6",light:"#EDE9FE",dark:"#2E1A5C"},
-{id:"alexandra",name:"Alexandra",emoji:"🤎",color:"#A0522D",light:"#F5EBE0",dark:"#3A2418"},
-{id:"cati",name:"Cati",emoji:"💚",color:"#16A34A",light:"#DCFCE7",dark:"#0F3A1F"},
-{id:"florina",name:"Florina",emoji:"💙",color:"#3B82F6",light:"#DBEAFE",dark:"#172A52"},
-{id:"elisa",name:"Elisa",emoji:"💛",color:"#EAB308",light:"#FEF9C3",dark:"#3D3208"}];
+{id:"gabriela",name:"Gabriela",emoji:"🤍",ring:"#FFFFFF",color:"#FB923C",light:"#FFF7ED",dark:"#3D1F0A",chat:"5484205376"},
+{id:"ana",ring:"#EC4899",name:"Ana",emoji:"🩷",color:"#EC4899",light:"#FCE7F3",dark:"#4A1530"},
+{id:"cristina",ring:"#8B5CF6",name:"Cristina",emoji:"💜",color:"#8B5CF6",light:"#EDE9FE",dark:"#2E1A5C"},
+{id:"alexandra",ring:"#8B4513",name:"Alexandra",emoji:"🤎",color:"#A0522D",light:"#F5EBE0",dark:"#3A2418"},
+{id:"cati",ring:"#16A34A",name:"Cati",emoji:"💚",color:"#16A34A",light:"#DCFCE7",dark:"#0F3A1F"},
+{id:"florina",ring:"#3B82F6",name:"Florina",emoji:"💙",color:"#3B82F6",light:"#DBEAFE",dark:"#172A52"},
+{id:"elisa",ring:"#EAB308",name:"Elisa",emoji:"💛",color:"#EAB308",light:"#FEF9C3",dark:"#3D3208"}];
 // GRUPURI: fiecare grup e un tab separat. notify = trimite Telegram la bifă
 const G=[
 {id:"buddies",name:"Fit Buddies",members:["madalina","gabriela"],notify:true},
@@ -164,7 +164,7 @@ return(<div style={{minHeight:"100vh",background:bg,fontFamily:"system-ui",paddi
 <button onClick={()=>!isCur&&go(1)} style={{background:"none",border:"1px solid "+bd,borderRadius:10,padding:"6px 14px",fontSize:20,color:tx,opacity:isCur?.2:1}}>›</button></div>
 <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:4,marginBottom:4}}>{DOW.map((d,i)=><div key={i} style={{textAlign:"center",fontSize:11,fontWeight:600,color:sub}}>{d}</div>)}</div>
 <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:4}}>
-{cellsFor(vy,vm).map((c,i)=>{if(!c)return <div key={i}/>;const m=D[c.key]||{};const who=GU.filter(u=>dn(c.key,u.id));
+{cellsFor(vy,vm).map((c,i)=>{if(!c)return <div key={i}/>;const m=D[c.key]||{};const who=GU.filter(u=>wl(m[u.id]).some(w=>w!==WALK));
 const back=c.fut?bg:!who.length?empty:who.length===1?who[0].color:"linear-gradient(135deg,"+who.map(u=>u.color).join(",")+")";
 const feet=GU.filter(u=>walked(m[u.id])||sOf(c.key,u.id)>0);
 return <div key={c.key} onClick={()=>!c.fut&&me&&openDay(c.key)} style={{minHeight:60,borderRadius:10,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"flex-start",paddingTop:5,gap:1,overflow:"hidden",background:back,border:c.tod?"2px solid #6366F1":"2px solid transparent",color:who.length?"#fff":c.fut?"#9CA3AF":tx}}>
