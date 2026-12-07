@@ -22,7 +22,19 @@ const FB="https://fit-buddies-c2d65-default-rtdb.europe-west1.firebasedatabase.a
 const TG="8864998845:AAHxHXLpm0VRXaM6gCNLoN21LGe8zmPAcIc";
 const U=[
 {id:"madalina",name:"Madalina",emoji:"❤️",ring:"#E11D2E",color:"#C084FC",light:"#F3E8FF",dark:"#3B1F5E",chat:"1544444861"},
-{id:"gabriela",name:"Gabriela",emoji:"🤍",color:"#FB923C",light:"#FFF7ED",dark:"#3D1F0A",chat:"5484205376"}];
+{id:"gabriela",name:"Gabriela",emoji:"🤍",color:"#FB923C",light:"#FFF7ED",dark:"#3D1F0A",chat:"5484205376"},
+{id:"ana",name:"Ana",emoji:"🩷",color:"#EC4899",light:"#FCE7F3",dark:"#4A1530"},
+{id:"cristina",name:"Cristina",emoji:"💜",color:"#8B5CF6",light:"#EDE9FE",dark:"#2E1A5C"},
+{id:"alexandra",name:"Alexandra",emoji:"🤎",color:"#A0522D",light:"#F5EBE0",dark:"#3A2418"},
+{id:"cati",name:"Cati",emoji:"💚",color:"#16A34A",light:"#DCFCE7",dark:"#0F3A1F"},
+{id:"florina",name:"Florina",emoji:"💙",color:"#3B82F6",light:"#DBEAFE",dark:"#172A52"},
+{id:"elisa",name:"Elisa",emoji:"💛",color:"#EAB308",light:"#FEF9C3",dark:"#3D3208"}];
+// GRUPURI: fiecare grup e un tab separat. notify = trimite Telegram la bifă
+const G=[
+{id:"buddies",name:"Fit Buddies",members:["madalina","gabriela"],notify:true},
+{id:"coolmoms",name:"Cool Moms",members:["madalina","ana","cristina","alexandra","cati","florina","elisa"],notify:false}];
+const qg=new URLSearchParams(location.search).get("g");
+if(qg&&G.some(g=>g.id===qg))localStorage.setItem("fb-g",qg);
 const WK=["Full Body","Upper Body","Lower Body","Core"];
 const WALK="Walking";
 const DOW=["L","M","M","J","V","S","D"];
@@ -66,10 +78,15 @@ const [det,setDet]=useState(null);
 const [sel,setSel]=useState([]);
 const [oth,setOth]=useState("");
 const [stp,setStp]=useState("");
+const [gid,setGid]=useState(()=>localStorage.getItem("fb-g")||"buddies");
 const [dk,setDk]=useState(window.matchMedia("(prefers-color-scheme: dark)").matches);
 useEffect(()=>{const load=()=>{rd().then(d=>setD(d||{}));fetch(FB+"/steps.json").then(r=>r.ok?r.json():null).then(d=>setS(d||{})).catch(()=>{});};load();const i=setInterval(load,15000);return()=>clearInterval(i);},[]);
 const T=today();
 const user=U.find(u=>u.id===me);
+const myGroups=me?G.filter(g=>g.members.includes(me)):[];
+let grp=G.find(g=>g.id===gid)||G[0];
+if(me&&!grp.members.includes(me))grp=myGroups[0]||G[0];
+const GU=grp.members.map(id=>U.find(u=>u.id===id));
 const done=me&&D[T]?.[me]?.done;
 const say=m=>{setToast(m);setTimeout(()=>setToast(null),3500);};
 function prefill(e){const ws=wl(e);setSel(ws.filter(w=>WK.includes(w)||w===WALK));setOth(ws.filter(w=>!WK.includes(w)&&w!==WALK)[0]||"");setStp(e&&e.steps?String(e.steps):"");}
@@ -84,9 +101,9 @@ await wr(k,me,v);
 if(!v){say(k===T?"↩️ Zi debifată":"↩️ Bifă ștearsă");return;}
 if(k===T&&!was){
 setParty(true);setTimeout(()=>setParty(false),2200);
-const o=U.find(u=>u.id!==me);
-const ok=await tg(o.chat,user.emoji+" <b>"+user.name+"</b> a bifat sportul azi ("+esc(plainOf(v))+")! 💪\nHai că poți și tu! 🔥");
-say(ok?"✅ "+o.name+" a primit notificare":"✅ Sport bifat!");return;}
+const ids=[...new Set(G.filter(g=>g.notify&&g.members.includes(me)).flatMap(g=>g.members))].filter(id=>id!==me);
+const sent=[];for(const id of ids){const o=U.find(u=>u.id===id);if(o&&o.chat&&await tg(o.chat,user.emoji+" <b>"+user.name+"</b> a bifat sportul azi ("+esc(plainOf(v))+")! 💪\nHai că poți și tu! 🔥"))sent.push(o.name);}
+say(sent.length?"✅ "+sent.join(", ")+" a primit notificare":"✅ Sport bifat!");return;}
 say("✅ Salvat");}
 const bg=dk?"#0F0F0F":"#F9FAFB",card=dk?"#1C1C1E":"#fff",tx=dk?"#F9FAFB":"#111827",sub=dk?"#9CA3AF":"#6B7280",bd=dk?"#2C2C2E":"#E5E7EB",empty=dk?"#1C1C1E":"#F3F4F6";
 const isCur=vy===n0.getFullYear()&&vm===n0.getMonth();
@@ -98,9 +115,10 @@ const dn=(k,u)=>!!D[k]?.[u]?.done||au(k,u)>=MIN;
 const full=(k,u)=>{const e=D[k]?.[u];const n=sOf(k,u);const parts=wl(e).filter(w=>w!==WALK);if(walked(e)||n>=MIN)parts.push("🦶 Walking"+(n?" · "+fmtN(n)+" pași":""));else if(n>0)parts.push("🦶 "+fmtN(n)+" pași");return parts.join(" + ");};
 const st=me?streak(dn,me):0;
 const ms=me?monthStats(D,S,dn,au,me,vy,vm):{tot:0,c:{}};
-const wk=U.map(u=>({u,s:weekSteps(sOf,u.id)}));
+const big=GU.length>2;
+const wk=GU.map(u=>({u,s:weekSteps(sOf,u.id)})).filter(x=>!big||x.s>0);
 const wkAny=wk.some(x=>x.s>0);
-const ww=U.map(u=>({u,n:weekWorkouts(D,u.id)}));
+const ww=GU.map(u=>({u,n:weekWorkouts(D,u.id)})).filter(x=>!big||x.n>0);
 const wwAny=ww.some(x=>x.n>0);
 const lbl={fontSize:12,fontWeight:600,textTransform:"uppercase",letterSpacing:".08em",color:sub,marginBottom:10};
 const wrap={maxWidth:480,margin:"0 auto",padding:"18px 20px 0"};
@@ -118,10 +136,11 @@ const mine=me?dm[me]:null;
 return(<div style={{minHeight:"100vh",background:bg,fontFamily:"system-ui",paddingBottom:80}}>
 {party&&<div style={{position:"fixed",inset:0,background:"rgba(0,0,0,.75)",zIndex:200,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:16}}><div className="dancer">💃</div><div style={{color:"#fff",fontSize:24,fontWeight:700,textAlign:"center"}}>Bravo! 🔥</div></div>}
 <div style={{background:card,borderBottom:"1px solid "+bd,position:"sticky",top:0,zIndex:10}}><div style={{maxWidth:480,margin:"0 auto",padding:"14px 20px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-<b style={{fontSize:18,color:tx}}>🏃‍♀️ Fit Buddies</b>
-<button onClick={()=>setDk(!dk)} style={{background:"none",border:"1px solid "+bd,borderRadius:20,padding:"4px 10px",fontSize:16}}>{dk?"☀️":"🌙"}</button></div></div>
-{!me&&<div style={wrap}><p style={lbl}>Cine ești?</p><div style={{display:"flex",gap:12}}>
-{U.map(u=><button key={u.id} onClick={()=>{setMe(u.id);localStorage.setItem("fb-me",u.id);}} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:6,padding:"16px 12px",borderRadius:16,fontFamily:"inherit",background:card,color:tx,border:"2px solid "+u.color}}>
+<b style={{fontSize:18,color:tx}}>🏃‍♀️ {grp.name}</b>
+<button onClick={()=>setDk(!dk)} style={{background:"none",border:"1px solid "+bd,borderRadius:20,padding:"4px 10px",fontSize:16}}>{dk?"☀️":"🌙"}</button></div>
+{myGroups.length>1&&<div style={{maxWidth:480,margin:"0 auto",padding:"0 20px 10px",display:"flex",gap:8}}>{myGroups.map(g=>{const on=g.id===grp.id;return <button key={g.id} onClick={()=>{setGid(g.id);localStorage.setItem("fb-g",g.id);}} style={{flex:1,padding:"8px 0",borderRadius:12,border:"1.5px solid "+(on?user.color:bd),background:on?user.color:"transparent",color:on?"#fff":tx,fontSize:14,fontWeight:700,fontFamily:"inherit"}}>{g.name}</button>;})}</div>}</div>
+{!me&&<div style={wrap}><p style={lbl}>Cine ești?</p><div style={{display:"flex",gap:12,flexWrap:"wrap"}}>
+{GU.map(u=><button key={u.id} onClick={()=>{setMe(u.id);localStorage.setItem("fb-me",u.id);}} style={{flex:big?"1 1 28%":1,display:"flex",flexDirection:"column",alignItems:"center",gap:6,padding:"16px 12px",borderRadius:16,fontFamily:"inherit",background:card,color:tx,border:"2px solid "+u.color}}>
 <span style={{fontSize:28}}>{u.emoji}</span><b>{u.name}</b></button>)}
 </div></div>}
 {user&&<div style={wrap}><div style={{borderRadius:20,padding:20,border:"2px solid "+user.color,background:dk?user.dark:user.light,display:"flex",flexDirection:"column",gap:14}}>
@@ -145,21 +164,21 @@ return(<div style={{minHeight:"100vh",background:bg,fontFamily:"system-ui",paddi
 <button onClick={()=>!isCur&&go(1)} style={{background:"none",border:"1px solid "+bd,borderRadius:10,padding:"6px 14px",fontSize:20,color:tx,opacity:isCur?.2:1}}>›</button></div>
 <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:4,marginBottom:4}}>{DOW.map((d,i)=><div key={i} style={{textAlign:"center",fontSize:11,fontWeight:600,color:sub}}>{d}</div>)}</div>
 <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:4}}>
-{cellsFor(vy,vm).map((c,i)=>{if(!c)return <div key={i}/>;const m=D[c.key]||{};const a=dn(c.key,"madalina"),b=dn(c.key,"gabriela");
-const back=c.fut?bg:a&&b?"linear-gradient(135deg,#C084FC,#FB923C)":a?U[0].color:b?U[1].color:empty;
-const feet=U.filter(u=>walked(m[u.id])||sOf(c.key,u.id)>0);
-return <div key={c.key} onClick={()=>!c.fut&&me&&openDay(c.key)} style={{minHeight:60,borderRadius:10,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"flex-start",paddingTop:5,gap:1,overflow:"hidden",background:back,border:c.tod?"2px solid #6366F1":"2px solid transparent",color:(a||b)?"#fff":c.fut?"#9CA3AF":tx}}>
-<span style={{fontSize:11,fontWeight:600}}>{c.day}</span><span style={{fontSize:8,minHeight:10}}>{(a?U[0].emoji:"")+(b?U[1].emoji:"")}</span>
-{feet.length>0&&<div style={{display:"flex",gap:1}}>{feet.map(u=><Foot key={u.id} s={sOf(c.key,u.id)} ring={u.ring}/>)}</div>}</div>;})}
+{cellsFor(vy,vm).map((c,i)=>{if(!c)return <div key={i}/>;const m=D[c.key]||{};const who=GU.filter(u=>dn(c.key,u.id));
+const back=c.fut?bg:!who.length?empty:who.length===1?who[0].color:"linear-gradient(135deg,"+who.map(u=>u.color).join(",")+")";
+const feet=GU.filter(u=>walked(m[u.id])||sOf(c.key,u.id)>0);
+return <div key={c.key} onClick={()=>!c.fut&&me&&openDay(c.key)} style={{minHeight:60,borderRadius:10,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"flex-start",paddingTop:5,gap:1,overflow:"hidden",background:back,border:c.tod?"2px solid #6366F1":"2px solid transparent",color:who.length?"#fff":c.fut?"#9CA3AF":tx}}>
+<span style={{fontSize:11,fontWeight:600}}>{c.day}</span><span style={{fontSize:8,minHeight:10,display:"flex",flexWrap:"wrap",justifyContent:"center",lineHeight:1.15}}>{who.map(u=><span key={u.id}>{u.emoji}</span>)}</span>
+{feet.length>0&&<div style={{display:"flex",gap:1,flexWrap:"wrap",justifyContent:"center"}}>{feet.map(u=><Foot key={u.id} s={sOf(c.key,u.id)} ring={u.ring}/>)}</div>}</div>;})}
 </div>
-<div style={{display:"flex",gap:16,marginTop:12,fontSize:12,color:sub,flexWrap:"wrap"}}><span>❤️ Madalina</span><span>🤍 Gabriela</span></div>
+<div style={{display:"flex",gap:16,marginTop:12,fontSize:12,color:sub,flexWrap:"wrap"}}>{GU.map(u=><span key={u.id}>{u.emoji} {u.name}</span>)}</div>
 <div style={{display:"flex",gap:12,marginTop:8,fontSize:12,color:sub,alignItems:"center",flexWrap:"wrap"}}>🦶
 {[[0,"sub 5k"],[5000,"5–10k"],[10001,"peste 10k"]].map(([s,t])=><span key={t} style={{display:"flex",alignItems:"center",gap:4}}><span style={{width:10,height:10,borderRadius:"50%",background:stepColor(s),display:"inline-block"}}/>{t}</span>)}</div>
 </div>
 {det&&<div onClick={()=>setDet(null)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,.5)",zIndex:100,display:"flex",alignItems:"flex-end",justifyContent:"center"}}>
 <div onClick={e=>e.stopPropagation()} style={{background:card,borderRadius:"20px 20px 0 0",padding:24,width:"100%",maxWidth:480,maxHeight:"88vh",overflowY:"auto",color:tx}}>
 <b style={{textTransform:"capitalize"}}>📅 {niceDate(det)}</b>
-{U.map(u=><div key={u.id} style={{marginTop:14}}>{u.emoji} <b>{u.name}</b>: <span style={{color:sub}}>{dn(det,u.id)?"✅ "+(full(det,u.id)||"sport"):sOf(det,u.id)>0?full(det,u.id):"—"}</span></div>)}
+{GU.map(u=><div key={u.id} style={{marginTop:14}}>{u.emoji} <b>{u.name}</b>: <span style={{color:sub}}>{dn(det,u.id)?"✅ "+(full(det,u.id)||"sport"):sOf(det,u.id)>0?full(det,u.id):"—"}</span></div>)}
 {user&&<div style={{marginTop:18,paddingTop:16,borderTop:"1px solid "+bd}}>
 <div style={{fontSize:13,color:sub,marginBottom:10}}>{mine?.done?"Schimbă antrenamentul tău:":"Adaugă antrenamentul tău:"}</div>
 {picker(()=>{const v=makeVal();if(v)commit(det,v);})}
