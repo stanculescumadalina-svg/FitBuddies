@@ -4,6 +4,9 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>Fit Buddies</title>
+<link rel="manifest" href="/manifest.json"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-title" content="Fit Buddies"/>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
@@ -29,10 +32,18 @@ const U=[
 {id:"cati",ring:"#3B82F6",name:"Cati",emoji:"💙",color:"#3B82F6",light:"#DBEAFE",dark:"#172A52"},
 {id:"florina",ring:"#EC4899",name:"Florina",emoji:"🩷",color:"#EC4899",light:"#FCE7F3",dark:"#4A1530"},
 {id:"elisa",ring:"#EAB308",name:"Elisa",emoji:"💛",color:"#EAB308",light:"#FEF9C3",dark:"#3D3208"}];
-// GRUPURI: fiecare grup e un tab separat. notify = trimite Telegram la bifă
+// GRUPURI: fiecare grup e un tab separat. notify = trimite notificare la bifă
 const G=[
 {id:"buddies",name:"Fit Buddies",members:["madalina","gabriela"],notify:true},
-{id:"coolmoms",name:"Cool Moms",members:["madalina","ana","cristina","alexandra","cati","florina","elisa"],notify:false}];
+{id:"coolmoms",name:"Cool Moms",members:["madalina","ana","cristina","alexandra","cati","florina","elisa"],notify:true}];
+// NOTIFICARI PUSH (cheia publica VAPID – e ok sa fie publica)
+const VAPID="BK2D-7Ao3lOWImChSCgQzpMCRuFI2wUFmjEQ8rLnMsnhk-gKrf_GiwffaIdj0w3-gETjG_y9x15Qr9AObYqgxq4";
+const hasPush=()=>"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
+const b64=s=>{const p="=".repeat((4-s.length%4)%4);const r=atob((s+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(r,c=>c.charCodeAt(0));};
+async function saveSub(uid,sub){const j=sub.toJSON();const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(j.endpoint));const k=[...new Uint8Array(h)].slice(0,8).map(b=>b.toString(16).padStart(2,"0")).join("");await fetch(FB+"/push/"+uid+"/"+k+".json",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({endpoint:j.endpoint,keys:j.keys,ts:Date.now()})});}
+async function pushSub(uid,ask){if(!hasPush())return "na";const reg=await navigator.serviceWorker.register("/sw.js");await navigator.serviceWorker.ready;let p=Notification.permission;if(p==="default"&&ask)p=await Notification.requestPermission();if(p!=="granted")return p;let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(VAPID)});await saveSub(uid,sub);return "on";}
+async function pushSend(to,body){try{const r=await fetch("/api/push",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({to,title:"Fit Buddies",body})});return r.ok?(await r.json()).sent||[]:[];}catch(e){return [];}}
 const qg=new URLSearchParams(location.search).get("g");
 if(qg&&G.some(g=>g.id===qg))localStorage.setItem("fb-g",qg);
 const WK=["Full Body","Upper Body","Lower Body","Core"];
@@ -80,6 +91,9 @@ const [oth,setOth]=useState("");
 const [stp,setStp]=useState("");
 const [gid,setGid]=useState(()=>localStorage.getItem("fb-g")||"buddies");
 const [dk,setDk]=useState(window.matchMedia("(prefers-color-scheme: dark)").matches);
+const [ns,setNs]=useState(()=>!hasPush()?"na":Notification.permission==="granted"?"on":Notification.permission);
+useEffect(()=>{if(me&&hasPush()&&Notification.permission==="granted")pushSub(me,false).then(setNs).catch(()=>{});},[me]);
+async function enableNotif(){try{const r=await pushSub(me,true);setNs(r);say(r==="on"?"🔔 Notificări activate!":"Notificările nu au fost permise");}catch(e){say("Nu am putut activa notificările");}}
 useEffect(()=>{const load=()=>{rd().then(d=>setD(d||{}));fetch(FB+"/steps.json").then(r=>r.ok?r.json():null).then(d=>setS(d||{})).catch(()=>{});};load();const i=setInterval(load,15000);return()=>clearInterval(i);},[]);
 const T=today();
 const user=U.find(u=>u.id===me);
@@ -102,8 +116,11 @@ if(!v){say(k===T?"↩️ Zi debifată":"↩️ Bifă ștearsă");return;}
 if(k===T&&!was){
 setParty(true);setTimeout(()=>setParty(false),2200);
 const ids=[...new Set(G.filter(g=>g.notify&&g.members.includes(me)).flatMap(g=>g.members))].filter(id=>id!==me);
-const sent=[];for(const id of ids){const o=U.find(u=>u.id===id);if(o&&o.chat&&await tg(o.chat,user.emoji+" <b>"+user.name+"</b> a bifat sportul azi ("+esc(plainOf(v))+")! 💪\nHai că poți și tu! 🔥"))sent.push(o.name);}
-say(sent.length?"✅ "+sent.join(", ")+" a primit notificare":"✅ Sport bifat!");return;}
+const pushed=await pushSend(ids,user.emoji+" "+user.name+" a bifat sportul azi ("+plainOf(v)+")! 💪 Hai că poți și tu! 🔥");
+const sent=pushed.map(id=>U.find(u=>u.id===id)?.name).filter(Boolean);
+// rezervă: Telegram doar pentru cine are Telegram și nu a primit push
+for(const id of ids){if(pushed.includes(id))continue;const o=U.find(u=>u.id===id);if(o&&o.chat&&await tg(o.chat,user.emoji+" <b>"+user.name+"</b> a bifat sportul azi ("+esc(plainOf(v))+")! 💪\nHai că poți și tu! 🔥"))sent.push(o.name);}
+say(sent.length?"✅ Notificare trimisă la "+sent.length+(sent.length===1?" persoană":" persoane"):"✅ Sport bifat!");return;}
 say("✅ Salvat");}
 const bg=dk?"#0F0F0F":"#F9FAFB",card=dk?"#1C1C1E":"#fff",tx=dk?"#F9FAFB":"#111827",sub=dk?"#9CA3AF":"#6B7280",bd=dk?"#2C2C2E":"#E5E7EB",empty=dk?"#1C1C1E":"#F3F4F6";
 const isCur=vy===n0.getFullYear()&&vm===n0.getMonth();
@@ -152,6 +169,9 @@ return(<div style={{minHeight:"100vh",background:bg,fontFamily:"system-ui",paddi
 {au(T,me)>0&&<div style={{fontSize:14,color:tx}}>🦶 {fmtN(au(T,me))} pași azi din Health{au(T,me)>=MIN?" ✅":""}</div>}
 {pick&&!done&&<>{picker(()=>{const v=makeVal();if(v)commit(T,v);})}
 <button onClick={()=>setPick(false)} style={{background:"none",border:"none",color:sub,fontSize:14,fontFamily:"inherit"}}>Renunță</button></>}
+{ns==="default"&&<button onClick={enableNotif} style={{padding:"10px 0",borderRadius:14,border:"1.5px solid "+user.color,background:"transparent",color:tx,fontSize:14,fontWeight:700,fontFamily:"inherit"}}>🔔 Activează notificările</button>}
+{ns==="na"&&isIOS&&<div style={{fontSize:12,color:sub}}>🔔 Ca să primești notificări: în Safari apasă Share → „Add to Home Screen”, apoi deschide Fit Buddies din iconiță.</div>}
+{ns==="denied"&&<div style={{fontSize:12,color:sub}}>🔕 Notificările sunt oprite. Le pornești din Settings → Notifications → Fit Buddies.</div>}
 {!pick&&<button onClick={()=>done?commit(T,null):openToday()} style={{padding:"14px 0",borderRadius:14,border:"none",color:"#fff",fontSize:16,fontWeight:700,fontFamily:"inherit",background:done?"#6B7280":user.color}}>{done?"✓ Bifat azi — anulează":"✅ Am făcut sport azi!"}</button>}
 </div></div>}
 {user&&ms.tot>0&&<div style={wrap}><p style={lbl}>Statistici {label}</p><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
