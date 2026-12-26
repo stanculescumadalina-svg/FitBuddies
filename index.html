@@ -129,7 +129,9 @@ const bg=dk?"#0F0F0F":"#F9FAFB",card=dk?"#1C1C1E":"#fff",tx=dk?"#F9FAFB":"#11182
 const isCur=vy===n0.getFullYear()&&vm===n0.getMonth();
 const go=s=>{const d=new Date(vy,vm+s,1);setVy(d.getFullYear());setVm(d.getMonth());};
 const label=new Date(vy,vm,1).toLocaleString("ro-RO",{month:"long",year:"numeric"});
-const au=(k,u)=>Number(S[k]?.[u]?.n)||0;
+// pașii din Health: la Madalina se afișează doar de la 5.000 în sus
+const HMIN={madalina:5000};
+const au=(k,u)=>{const n=Number(S[k]?.[u]?.n)||0;return n>=(HMIN[u]||0)?n:0;};
 const sOf=(k,u)=>Math.max(stepsOf(D[k]?.[u]),au(k,u));
 const dn=(k,u)=>!!D[k]?.[u]?.done||au(k,u)>=MIN;
 const full=(k,u)=>{const e=D[k]?.[u];const n=sOf(k,u);const parts=wl(e).filter(w=>w!==WALK);if(walked(e)||n>=MIN)parts.push("🦶 Walking"+(n?" · "+fmtN(n)+" pași":""));else if(n>0)parts.push("🦶 "+fmtN(n)+" pași");return parts.join(" + ");};
